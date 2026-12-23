@@ -3,9 +3,14 @@
 in vec2 pTextureUV;
 in vec3 pNormal;
 
+uniform bool uAmbientLightEnabled;
+uniform vec3 uAmbientLightColor;
+uniform float uAmbientLightIntensity;
+
 uniform bool uDirectionalLightEnabled;
 uniform vec3 uLightDirection;
-uniform float uAmbienceFactor;
+uniform vec3 uLightColor;
+uniform float uLightIntensity;
 uniform vec4 uColor;
 uniform sampler2D uTexture;
 uniform float uColorMixFactor;
@@ -30,9 +35,14 @@ void main() {
             break;
     }
 
-    float diffuseFactor = 0.0;
-    if (uDirectionalLightEnabled)
-        diffuseFactor = max(-dot(normalize(pNormal), normalize(uLightDirection)), 0.0);
-    float shadeFactor = clamp(diffuseFactor + uAmbienceFactor, 0.0, 1.0);
-    oFragColor = vec4(albedoColor.xyz * shadeFactor, albedoColor.w);
+    vec3 lighting = vec3(0.0);
+    if (uAmbientLightEnabled)
+        lighting += uAmbientLightColor * uAmbientLightIntensity;
+
+    if (uDirectionalLightEnabled) {
+        float diffuseFactor = max(-dot(normalize(pNormal), normalize(uLightDirection)), 0.0);
+        lighting += uLightColor * uLightIntensity * diffuseFactor;
+    }
+
+    oFragColor = vec4(albedoColor.rgb * clamp(lighting, 0.0, 1.0), albedoColor.a);
 }

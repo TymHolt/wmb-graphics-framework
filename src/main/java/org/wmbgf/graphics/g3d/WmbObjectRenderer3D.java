@@ -56,12 +56,8 @@ public final class WmbObjectRenderer3D {
         GL30.glActiveTexture(GL30.GL_TEXTURE0);
         this.objectShader.setTextureSlot(0);
         this.objectShader.setCamera(camera, (float) framebufferWidth / (float) frameBufferHeight);
-        this.objectShader.setAmbienceFactor(lighting.ambience);
-        final WmbDirectionalLight3D directionalLight = lighting.directionalLight;
-        this.objectShader.setDirectionalLightEnabled(directionalLight != null);
-        if (directionalLight != null)
-            this.objectShader.setLightDirection(directionalLight.directionX, directionalLight.directionY,
-                    directionalLight.directionZ);
+        this.objectShader.setAmbientLight(lighting.ambientLight);
+        this.objectShader.setDirectionalLight(lighting.directionalLight);
 
         // OpenGL settings
         GL30.glEnable(GL30.GL_DEPTH_TEST);
@@ -167,9 +163,13 @@ public final class WmbObjectRenderer3D {
         private final int projectionUL;
         private final int rotationUL;
         private final int transformUL;
+        private final int ambientLightEnabledUL;
+        private final int ambientLightColorUL;
+        private final int ambientLightIntensityUL;
         private final int directionalLightEnabledUL;
         private final int lightDirectionUL;
-        private final int ambienceFactorUL;
+        private final int lightColorUL;
+        private final int lightIntensityUL;
         private final int colorUL;
         private final int textureUL;
         private final int colorMixFactorUL;
@@ -191,9 +191,13 @@ public final class WmbObjectRenderer3D {
                 this.projectionUL = this.shader.getUniformLocation("uProjection");
                 this.rotationUL = this.shader.getUniformLocation("uRotation");
                 this.transformUL = this.shader.getUniformLocation("uTransform");
+                this.ambientLightEnabledUL = this.shader.getUniformLocation("uAmbientLightEnabled");
+                this.ambientLightColorUL = this.shader.getUniformLocation("uAmbientLightColor");
+                this.ambientLightIntensityUL = this.shader.getUniformLocation("uAmbientLightIntensity");
                 this.directionalLightEnabledUL = this.shader.getUniformLocation("uDirectionalLightEnabled");
                 this.lightDirectionUL = this.shader.getUniformLocation("uLightDirection");
-                this.ambienceFactorUL = this.shader.getUniformLocation("uAmbienceFactor");
+                this.lightColorUL = this.shader.getUniformLocation("uLightColor");
+                this.lightIntensityUL = this.shader.getUniformLocation("uLightIntensity");
                 this.colorUL = this.shader.getUniformLocation("uColor");
                 this.textureUL = this.shader.getUniformLocation("uTexture");
                 this.colorMixFactorUL = this.shader.getUniformLocation("uColorMixFactor");
@@ -214,16 +218,21 @@ public final class WmbObjectRenderer3D {
             GLUtils.uniformMat4(this.transformUL, transform.getTransformMatrix());
         }
 
-        void setDirectionalLightEnabled(boolean enabled) {
-            GL30.glUniform1i(this.directionalLightEnabledUL, enabled ? 1 : 0);
+        void setAmbientLight(WmbAmbientLight3D light) {
+            GL30.glUniform1i(this.ambientLightEnabledUL, light != null ? 1 : 0);
+            if (light != null) {
+                GL30.glUniform3f(this.ambientLightColorUL, light.getRed(), light.getGreen(), light.getBlue());
+                GL30.glUniform1f(this.ambientLightIntensityUL, light.getIntensity());
+            }
         }
 
-        void setLightDirection(float x, float y, float z) {
-            GL30.glUniform3f(this.lightDirectionUL, x, y, z);
-        }
-
-        void setAmbienceFactor(float value) {
-            GL30.glUniform1f(this.ambienceFactorUL, value);
+        void setDirectionalLight(WmbDirectionalLight3D light) {
+            GL30.glUniform1i(this.directionalLightEnabledUL, light != null ? 1 : 0);
+            if (light != null) {
+                GL30.glUniform3f(this.lightDirectionUL, light.directionX, light.directionY, light.directionZ);
+                GL30.glUniform3f(this.lightColorUL, light.getRed(), light.getGreen(), light.getBlue());
+                GL30.glUniform1f(this.lightIntensityUL, light.getIntensity());
+            }
         }
 
         void setColor(float red, float green, float blue, float alpha) {
