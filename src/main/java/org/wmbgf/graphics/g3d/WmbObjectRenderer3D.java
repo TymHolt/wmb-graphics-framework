@@ -6,6 +6,7 @@ import org.wmbgf.graphics.g2d.ISize2D;
 import org.wmbgf.graphics.g3d.lighting.IWmbLight3D;
 import org.wmbgf.graphics.g3d.lighting.WmbDirectionalLight3D;
 import org.wmbgf.graphics.g3d.lighting.WmbLighting3D;
+import org.wmbgf.graphics.g3d.lighting.WmbPointLight3D;
 import org.wmbgf.utils.StreamLoader;
 
 import java.io.IOException;
@@ -250,6 +251,8 @@ public final class WmbObjectRenderer3D {
         private final int colorUL;
         private final int intensityUL;
         private final int directionUL;
+        private final int positionUL;
+        private final int rangeUL;
 
         LightUniforms(IWmbAllocatedShader shader, int index) {
             final String prefix = "uLights[" + index + "].";
@@ -257,6 +260,8 @@ public final class WmbObjectRenderer3D {
             this.colorUL = shader.getUniformLocation(prefix + "color");
             this.intensityUL = shader.getUniformLocation(prefix + "intensity");
             this.directionUL = shader.getUniformLocation(prefix + "direction");
+            this.positionUL = shader.getUniformLocation(prefix + "position");
+            this.rangeUL = shader.getUniformLocation(prefix + "range");
         }
 
         void setLight(IWmbLight3D light) {
@@ -267,6 +272,9 @@ public final class WmbObjectRenderer3D {
             if (light instanceof WmbDirectionalLight3D directionalLight) {
                 GL30.glUniform3f(this.directionUL, directionalLight.directionX, directionalLight.directionY,
                         directionalLight.directionZ);
+            } else if (light instanceof WmbPointLight3D pointLight) {
+                GL30.glUniform3f(this.positionUL, pointLight.positionX, pointLight.positionY, pointLight.positionZ);
+                GL30.glUniform1f(this.rangeUL, pointLight.range);
             }
         }
     }

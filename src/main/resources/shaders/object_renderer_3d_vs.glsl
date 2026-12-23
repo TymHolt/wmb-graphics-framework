@@ -11,10 +11,14 @@ uniform mat4 uTransform;
 
 out vec2 pTextureUV;
 out vec3 pNormal;
+out vec3 pWorldPosition;
 
 void main() {
     mat4 cameraMatrix = uProjection * uView;
-    gl_Position = cameraMatrix * uTransform * vec4(aPosition, 1.0);
+    vec4 worldPosition = uTransform * vec4(aPosition, 1.0);
+    gl_Position = cameraMatrix * worldPosition;
+
+    pWorldPosition = worldPosition.xyz;
     pTextureUV = aTextureUV;
     pNormal = (uRotation * vec4(aNormal, 0.0)).xyz;
 }
