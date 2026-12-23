@@ -34,10 +34,10 @@ public final class WmbObjectRenderer3D {
      *
      * @param framebufferSize The framebuffer size that is the rendering target.
      * @param camera          The camera to render the objects from, must not be {@code null}.
-     * @param light           The light to use in the rendering of the world, must not be {@code null}.
+     * @param lighting        The lighting to use, must not be {@code null}.
      */
-    public void prepare(ISize2D framebufferSize, WmbCamera3D camera, WmbWorldLight3D light) {
-        prepare(framebufferSize.getWidth(), framebufferSize.getHeight(), camera, light);
+    public void prepare(ISize2D framebufferSize, WmbCamera3D camera, WmbLighting3D lighting) {
+        prepare(framebufferSize.getWidth(), framebufferSize.getHeight(), camera, lighting);
     }
 
     /**
@@ -46,9 +46,9 @@ public final class WmbObjectRenderer3D {
      * @param framebufferWidth  The framebuffer width that is the rendering target.
      * @param frameBufferHeight The framebuffer height that is the rendering target.
      * @param camera            The camera to render the objects from, must not be {@code null}.
-     * @param light             The light to use in the rendering of the world, must not be {@code null}.
+     * @param lighting          The lighting to use, must not be {@code null}.
      */
-    public void prepare(int framebufferWidth, int frameBufferHeight, WmbCamera3D camera, WmbWorldLight3D light) {
+    public void prepare(int framebufferWidth, int frameBufferHeight, WmbCamera3D camera, WmbLighting3D lighting) {
         GL30.glViewport(0, 0, framebufferWidth, frameBufferHeight);
 
         // Bind resources
@@ -56,8 +56,12 @@ public final class WmbObjectRenderer3D {
         GL30.glActiveTexture(GL30.GL_TEXTURE0);
         this.objectShader.setTextureSlot(0);
         this.objectShader.setCamera(camera, (float) framebufferWidth / (float) frameBufferHeight);
-        this.objectShader.setAmbienceFactor(light.ambience);
-        this.objectShader.setLightDirection(light.x, light.y, light.z);
+        this.objectShader.setAmbienceFactor(lighting.ambience);
+        final WmbDirectionalLight3D directionalLight = lighting.directionalLight;
+        this.objectShader.setDirectionalLightEnabled(directionalLight != null);
+        if (directionalLight != null)
+            this.objectShader.setLightDirection(directionalLight.directionX, directionalLight.directionY,
+                    directionalLight.directionZ);
 
         // OpenGL settings
         GL30.glEnable(GL30.GL_DEPTH_TEST);
@@ -67,7 +71,7 @@ public final class WmbObjectRenderer3D {
 
     /**
      * Set the mesh to use in the render calls. The renderer needs to be prepared before calling this using
-     * {@link #prepare(int, int, WmbCamera3D, WmbWorldLight3D)}.
+     * {@link #prepare(int, int, WmbCamera3D, WmbLighting3D)}.
      *
      * @param mesh The mesh to render, must not be {@code null} and has to support the 3D pipeline.
      */
@@ -78,7 +82,7 @@ public final class WmbObjectRenderer3D {
 
     /**
      * Set the transform to use in the render calls. The renderer needs to be prepared before calling this using
-     * {@link #prepare(int, int, WmbCamera3D, WmbWorldLight3D)}.
+     * {@link #prepare(int, int, WmbCamera3D, WmbLighting3D)}.
      *
      * @param transform The transform to use, must not be {@code null}.
      */
@@ -88,7 +92,7 @@ public final class WmbObjectRenderer3D {
 
     /**
      * Render an object with the given color. The renderer needs to be prepared before calling this using
-     * {@link #prepare(int, int, WmbCamera3D, WmbWorldLight3D)}.
+     * {@link #prepare(int, int, WmbCamera3D, WmbLighting3D)}.
      *
      * @param r Red component of the object color.
      * @param g Green component of the object color.
@@ -103,7 +107,7 @@ public final class WmbObjectRenderer3D {
 
     /**
      * Render an object with the given texture. The renderer needs to be prepared before calling this using
-     * {@link #prepare(int, int, WmbCamera3D, WmbWorldLight3D)}.
+     * {@link #prepare(int, int, WmbCamera3D, WmbLighting3D)}.
      *
      * @param texture The texture to apply.
      */
@@ -115,7 +119,7 @@ public final class WmbObjectRenderer3D {
 
     /**
      * Render an object with the given color and texture. The renderer needs to be prepared before calling this using
-     * {@link #prepare(int, int, WmbCamera3D, WmbWorldLight3D)}. The texture and color are mixed by the given factor.
+     * {@link #prepare(int, int, WmbCamera3D, WmbLighting3D)}. The texture and color are mixed by the given factor.
      *
      * @param texture   The texture to fill the sprite with.
      * @param r         Red component of the sprite color.
@@ -163,6 +167,7 @@ public final class WmbObjectRenderer3D {
         private final int projectionUL;
         private final int rotationUL;
         private final int transformUL;
+        private final int directionalLightEnabledUL;
         private final int lightDirectionUL;
         private final int ambienceFactorUL;
         private final int colorUL;
@@ -186,6 +191,7 @@ public final class WmbObjectRenderer3D {
                 this.projectionUL = this.shader.getUniformLocation("uProjection");
                 this.rotationUL = this.shader.getUniformLocation("uRotation");
                 this.transformUL = this.shader.getUniformLocation("uTransform");
+                this.directionalLightEnabledUL = this.shader.getUniformLocation("uDirectionalLightEnabled");
                 this.lightDirectionUL = this.shader.getUniformLocation("uLightDirection");
                 this.ambienceFactorUL = this.shader.getUniformLocation("uAmbienceFactor");
                 this.colorUL = this.shader.getUniformLocation("uColor");
@@ -206,6 +212,10 @@ public final class WmbObjectRenderer3D {
         void setTransform(WmbObjectTransform3D transform) {
             GLUtils.uniformMat4(this.rotationUL, transform.getRotationMatrix());
             GLUtils.uniformMat4(this.transformUL, transform.getTransformMatrix());
+        }
+
+        void setDirectionalLightEnabled(boolean enabled) {
+            GL30.glUniform1i(this.directionalLightEnabledUL, enabled ? 1 : 0);
         }
 
         void setLightDirection(float x, float y, float z) {
