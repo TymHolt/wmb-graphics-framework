@@ -1,9 +1,12 @@
-package org.wmbgf.graphics.g3d;
+package org.wmbgf.graphics.g3d.lighting;
 
 /**
  * A light source with only a direction (e.g. sun).
  */
 public final class WmbDirectionalLight3D implements IWmbLight3D {
+
+    /** The light type ID used by the shader. */
+    public static final int TYPE_ID = 1;
 
     /** The x value for the  direction vector. */
     public float directionX;
@@ -46,6 +49,11 @@ public final class WmbDirectionalLight3D implements IWmbLight3D {
         this.green = green;
         this.blue = blue;
         this.intensity = intensity;
+    }
+
+    @Override
+    public int getTypeId() {
+        return TYPE_ID;
     }
 
     @Override

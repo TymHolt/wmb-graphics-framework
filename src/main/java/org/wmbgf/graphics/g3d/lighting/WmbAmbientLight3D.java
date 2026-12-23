@@ -1,9 +1,12 @@
-package org.wmbgf.graphics.g3d;
+package org.wmbgf.graphics.g3d.lighting;
 
 /**
  * A light source affecting the whole scene independently of position and direction.
  */
 public final class WmbAmbientLight3D implements IWmbLight3D {
+
+    /** The light type ID used by the shader. */
+    public static final int TYPE_ID = 0;
 
     /** The red value of the light color. */
     public float red;
@@ -30,6 +33,11 @@ public final class WmbAmbientLight3D implements IWmbLight3D {
         this.green = green;
         this.blue = blue;
         this.intensity = intensity;
+    }
+
+    @Override
+    public int getTypeId() {
+        return TYPE_ID;
     }
 
     @Override

@@ -3,14 +3,21 @@ package org.wmbgf.graphics.g3d;
 import org.lwjgl.opengl.GL30;
 import org.wmbgf.graphics.*;
 import org.wmbgf.graphics.g2d.ISize2D;
+import org.wmbgf.graphics.g3d.lighting.IWmbLight3D;
+import org.wmbgf.graphics.g3d.lighting.WmbDirectionalLight3D;
+import org.wmbgf.graphics.g3d.lighting.WmbLighting3D;
 import org.wmbgf.utils.StreamLoader;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * A basic 3D renderer.
  */
 public final class WmbObjectRenderer3D {
+
+    /** The maximum number of light sources per render pass. Must match MAX_LIGHTS in the fragment shader! */
+    public static final int MAX_LIGHTS = 16;
 
     private final ObjectShader objectShader;
     private int nextVertexCount = 0;
@@ -35,6 +42,7 @@ public final class WmbObjectRenderer3D {
      * @param framebufferSize The framebuffer size that is the rendering target.
      * @param camera          The camera to render the objects from, must not be {@code null}.
      * @param lighting        The lighting to use, must not be {@code null}.
+     * @throws IllegalArgumentException If the lighting contains more than {@link #MAX_LIGHTS} light sources.
      */
     public void prepare(ISize2D framebufferSize, WmbCamera3D camera, WmbLighting3D lighting) {
         prepare(framebufferSize.getWidth(), framebufferSize.getHeight(), camera, lighting);
@@ -47,8 +55,13 @@ public final class WmbObjectRenderer3D {
      * @param frameBufferHeight The framebuffer height that is the rendering target.
      * @param camera            The camera to render the objects from, must not be {@code null}.
      * @param lighting          The lighting to use, must not be {@code null}.
+     * @throws IllegalArgumentException If the lighting contains more than {@link #MAX_LIGHTS} light sources.
      */
     public void prepare(int framebufferWidth, int frameBufferHeight, WmbCamera3D camera, WmbLighting3D lighting) {
+        final List<IWmbLight3D> lights = lighting.getLights();
+        if (lights.size() > MAX_LIGHTS)
+            throw new IllegalArgumentException("The number of light sources exceeds the maximum of " + MAX_LIGHTS);
+
         GL30.glViewport(0, 0, framebufferWidth, frameBufferHeight);
 
         // Bind resources
@@ -56,8 +69,7 @@ public final class WmbObjectRenderer3D {
         GL30.glActiveTexture(GL30.GL_TEXTURE0);
         this.objectShader.setTextureSlot(0);
         this.objectShader.setCamera(camera, (float) framebufferWidth / (float) frameBufferHeight);
-        this.objectShader.setAmbientLight(lighting.ambientLight);
-        this.objectShader.setDirectionalLight(lighting.directionalLight);
+        this.objectShader.setLights(lights);
 
         // OpenGL settings
         GL30.glEnable(GL30.GL_DEPTH_TEST);
@@ -163,13 +175,8 @@ public final class WmbObjectRenderer3D {
         private final int projectionUL;
         private final int rotationUL;
         private final int transformUL;
-        private final int ambientLightEnabledUL;
-        private final int ambientLightColorUL;
-        private final int ambientLightIntensityUL;
-        private final int directionalLightEnabledUL;
-        private final int lightDirectionUL;
-        private final int lightColorUL;
-        private final int lightIntensityUL;
+        private final int lightCountUL;
+        private final LightUniforms[] lightUniforms = new LightUniforms[MAX_LIGHTS];
         private final int colorUL;
         private final int textureUL;
         private final int colorMixFactorUL;
@@ -191,13 +198,9 @@ public final class WmbObjectRenderer3D {
                 this.projectionUL = this.shader.getUniformLocation("uProjection");
                 this.rotationUL = this.shader.getUniformLocation("uRotation");
                 this.transformUL = this.shader.getUniformLocation("uTransform");
-                this.ambientLightEnabledUL = this.shader.getUniformLocation("uAmbientLightEnabled");
-                this.ambientLightColorUL = this.shader.getUniformLocation("uAmbientLightColor");
-                this.ambientLightIntensityUL = this.shader.getUniformLocation("uAmbientLightIntensity");
-                this.directionalLightEnabledUL = this.shader.getUniformLocation("uDirectionalLightEnabled");
-                this.lightDirectionUL = this.shader.getUniformLocation("uLightDirection");
-                this.lightColorUL = this.shader.getUniformLocation("uLightColor");
-                this.lightIntensityUL = this.shader.getUniformLocation("uLightIntensity");
+                this.lightCountUL = this.shader.getUniformLocation("uLightCount");
+                for (int index = 0; index < MAX_LIGHTS; index++)
+                    this.lightUniforms[index] = new LightUniforms(this.shader, index);
                 this.colorUL = this.shader.getUniformLocation("uColor");
                 this.textureUL = this.shader.getUniformLocation("uTexture");
                 this.colorMixFactorUL = this.shader.getUniformLocation("uColorMixFactor");
@@ -218,21 +221,10 @@ public final class WmbObjectRenderer3D {
             GLUtils.uniformMat4(this.transformUL, transform.getTransformMatrix());
         }
 
-        void setAmbientLight(WmbAmbientLight3D light) {
-            GL30.glUniform1i(this.ambientLightEnabledUL, light != null ? 1 : 0);
-            if (light != null) {
-                GL30.glUniform3f(this.ambientLightColorUL, light.getRed(), light.getGreen(), light.getBlue());
-                GL30.glUniform1f(this.ambientLightIntensityUL, light.getIntensity());
-            }
-        }
-
-        void setDirectionalLight(WmbDirectionalLight3D light) {
-            GL30.glUniform1i(this.directionalLightEnabledUL, light != null ? 1 : 0);
-            if (light != null) {
-                GL30.glUniform3f(this.lightDirectionUL, light.directionX, light.directionY, light.directionZ);
-                GL30.glUniform3f(this.lightColorUL, light.getRed(), light.getGreen(), light.getBlue());
-                GL30.glUniform1f(this.lightIntensityUL, light.getIntensity());
-            }
+        void setLights(List<IWmbLight3D> lights) {
+            GL30.glUniform1i(this.lightCountUL, lights.size());
+            for (int index = 0; index < lights.size(); index++)
+                this.lightUniforms[index].setLight(lights.get(index));
         }
 
         void setColor(float red, float green, float blue, float alpha) {
@@ -249,6 +241,33 @@ public final class WmbObjectRenderer3D {
 
         void setRenderMode(RenderMode mode) {
             GL30.glUniform1i(this.renderModeUL, mode.id);
+        }
+    }
+
+    private static final class LightUniforms {
+
+        private final int typeUL;
+        private final int colorUL;
+        private final int intensityUL;
+        private final int directionUL;
+
+        LightUniforms(IWmbAllocatedShader shader, int index) {
+            final String prefix = "uLights[" + index + "].";
+            this.typeUL = shader.getUniformLocation(prefix + "type");
+            this.colorUL = shader.getUniformLocation(prefix + "color");
+            this.intensityUL = shader.getUniformLocation(prefix + "intensity");
+            this.directionUL = shader.getUniformLocation(prefix + "direction");
+        }
+
+        void setLight(IWmbLight3D light) {
+            GL30.glUniform1i(this.typeUL, light.getTypeId());
+            GL30.glUniform3f(this.colorUL, light.getRed(), light.getGreen(), light.getBlue());
+            GL30.glUniform1f(this.intensityUL, light.getIntensity());
+
+            if (light instanceof WmbDirectionalLight3D directionalLight) {
+                GL30.glUniform3f(this.directionUL, directionalLight.directionX, directionalLight.directionY,
+                        directionalLight.directionZ);
+            }
         }
     }
 }
