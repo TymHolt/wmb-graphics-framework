@@ -1,0 +1,43 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout graphics framework
+        uses: actions/checkout@v5
+        with:
+          path: wmb-graphics-framework
+          persist-credentials: false
+
+      - name: Checkout OBJ loader
+        uses: actions/checkout@v5
+        with:
+          repository: TymHolt/wmb-obj-loader
+          ref: master
+          path: wmb-obj-loader
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            wmb-graphics-framework/pom.xml
+            wmb-obj-loader/pom.xml
+
+      - name: Install OBJ loader
+        working-directory: wmb-obj-loader
+        run: mvn --batch-mode install -DskipTests
+
+      - name: Run unit tests
+        working-directory: wmb-graphics-framework
+        run: mvn --batch-mode test
