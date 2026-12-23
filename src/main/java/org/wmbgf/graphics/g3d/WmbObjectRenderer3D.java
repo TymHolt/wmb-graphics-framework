@@ -7,6 +7,7 @@ import org.wmbgf.graphics.g3d.lighting.IWmbLight3D;
 import org.wmbgf.graphics.g3d.lighting.WmbDirectionalLight3D;
 import org.wmbgf.graphics.g3d.lighting.WmbLighting3D;
 import org.wmbgf.graphics.g3d.lighting.WmbPointLight3D;
+import org.wmbgf.graphics.g3d.lighting.WmbSpotLight3D;
 import org.wmbgf.utils.StreamLoader;
 
 import java.io.IOException;
@@ -43,7 +44,8 @@ public final class WmbObjectRenderer3D {
      * @param framebufferSize The framebuffer size that is the rendering target.
      * @param camera          The camera to render the objects from, must not be {@code null}.
      * @param lighting        The lighting to use, must not be {@code null}.
-     * @throws IllegalArgumentException If the lighting contains more than {@link #MAX_LIGHTS} light sources.
+     * @throws IllegalArgumentException If the lighting contains more than {@link #MAX_LIGHTS} light sources or
+     *                                  a light has invalid arguments.
      */
     public void prepare(ISize2D framebufferSize, WmbCamera3D camera, WmbLighting3D lighting) {
         prepare(framebufferSize.getWidth(), framebufferSize.getHeight(), camera, lighting);
@@ -56,12 +58,19 @@ public final class WmbObjectRenderer3D {
      * @param frameBufferHeight The framebuffer height that is the rendering target.
      * @param camera            The camera to render the objects from, must not be {@code null}.
      * @param lighting          The lighting to use, must not be {@code null}.
-     * @throws IllegalArgumentException If the lighting contains more than {@link #MAX_LIGHTS} light sources.
+     * @throws IllegalArgumentException If the lighting contains more than {@link #MAX_LIGHTS} light sources or
+     *                                  a light has invalid arguments.
      */
     public void prepare(int framebufferWidth, int frameBufferHeight, WmbCamera3D camera, WmbLighting3D lighting) {
         final List<IWmbLight3D> lights = lighting.getLights();
         if (lights.size() > MAX_LIGHTS)
             throw new IllegalArgumentException("The number of light sources exceeds the maximum of " + MAX_LIGHTS);
+
+        for (IWmbLight3D light : lights) {
+            if (light instanceof WmbSpotLight3D spotLight && !(spotLight.innerAngle >= 0.0f
+                    && spotLight.innerAngle < spotLight.outerAngle && spotLight.outerAngle <= 90.0f))
+                throw new IllegalArgumentException("Spotlight angles must satisfy 0 <= innerAngle < outerAngle <= 90");
+        }
 
         GL30.glViewport(0, 0, framebufferWidth, frameBufferHeight);
 
@@ -253,6 +262,8 @@ public final class WmbObjectRenderer3D {
         private final int directionUL;
         private final int positionUL;
         private final int rangeUL;
+        private final int innerCutoffUL;
+        private final int outerCutoffUL;
 
         LightUniforms(IWmbAllocatedShader shader, int index) {
             final String prefix = "uLights[" + index + "].";
@@ -262,6 +273,8 @@ public final class WmbObjectRenderer3D {
             this.directionUL = shader.getUniformLocation(prefix + "direction");
             this.positionUL = shader.getUniformLocation(prefix + "position");
             this.rangeUL = shader.getUniformLocation(prefix + "range");
+            this.innerCutoffUL = shader.getUniformLocation(prefix + "innerCutoff");
+            this.outerCutoffUL = shader.getUniformLocation(prefix + "outerCutoff");
         }
 
         void setLight(IWmbLight3D light) {
@@ -275,6 +288,12 @@ public final class WmbObjectRenderer3D {
             } else if (light instanceof WmbPointLight3D pointLight) {
                 GL30.glUniform3f(this.positionUL, pointLight.positionX, pointLight.positionY, pointLight.positionZ);
                 GL30.glUniform1f(this.rangeUL, pointLight.range);
+            } else if (light instanceof WmbSpotLight3D spotLight) {
+                GL30.glUniform3f(this.positionUL, spotLight.positionX, spotLight.positionY, spotLight.positionZ);
+                GL30.glUniform3f(this.directionUL, spotLight.directionX, spotLight.directionY, spotLight.directionZ);
+                GL30.glUniform1f(this.rangeUL, spotLight.range);
+                GL30.glUniform1f(this.innerCutoffUL, (float) Math.cos(Math.toRadians(spotLight.innerAngle)));
+                GL30.glUniform1f(this.outerCutoffUL, (float) Math.cos(Math.toRadians(spotLight.outerAngle)));
             }
         }
     }

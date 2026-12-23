@@ -4,6 +4,7 @@
 #define LIGHT_AMBIENT 0
 #define LIGHT_DIRECTIONAL 1
 #define LIGHT_POINT 2
+#define LIGHT_SPOT 3
 
 struct Light {
     int type;
@@ -12,6 +13,8 @@ struct Light {
     vec3 direction;
     vec3 position;
     float range;
+    float innerCutoff;
+    float outerCutoff;
 };
 
 in vec2 pTextureUV;
@@ -46,7 +49,8 @@ vec3 calculateLight(Light light, vec3 normal, vec3 worldPosition) {
             return light.color * light.intensity * diffuseFactor;
         }
 
-        case LIGHT_POINT: {
+        case LIGHT_POINT:
+        case LIGHT_SPOT: {
             vec3 lightOffset = light.position - worldPosition;
             float distanceToLight = length(lightOffset);
             float attenuation = calculateAttenuation(distanceToLight, light.range);
@@ -55,7 +59,21 @@ vec3 calculateLight(Light light, vec3 normal, vec3 worldPosition) {
 
             vec3 lightDirection = lightOffset / distanceToLight;
             float diffuseFactor = max(dot(normal, lightDirection), 0.0);
-            return light.color * light.intensity * diffuseFactor * attenuation;
+            float coneFactor = 1.0;
+
+            if (light.type == LIGHT_SPOT) {
+                if (dot(light.direction, light.direction) == 0.0)
+                    return vec3(0.0);
+
+                float theta = dot(-lightDirection, normalize(light.direction));
+                // Very close angles can produce identical floating-point cutoff values.
+                if (light.innerCutoff == light.outerCutoff)
+                    coneFactor = step(light.outerCutoff, theta);
+                else
+                    coneFactor = smoothstep(light.outerCutoff, light.innerCutoff, theta);
+            }
+
+            return light.color * light.intensity * diffuseFactor * attenuation * coneFactor;
         }
     }
 
