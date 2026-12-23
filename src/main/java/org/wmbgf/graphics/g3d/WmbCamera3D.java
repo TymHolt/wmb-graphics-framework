@@ -19,13 +19,13 @@ public final class WmbCamera3D {
     /** The cameras z position. */
     public float z;
 
-    /** The cameras pitch rotation. */
+    /** The cameras pitch rotation in degrees. */
     public float pitch;
 
-    /** The cameras yaw rotation. */
+    /** The cameras yaw rotation in degrees. */
     public float yaw;
 
-    /** The cameras field-of-view. */
+    /** The cameras vertical field-of-view in degrees. */
     public float fov;
 
     /** The cameras near clip plane. */
@@ -40,9 +40,9 @@ public final class WmbCamera3D {
      * @param x     The cameras x position.
      * @param y     The cameras y position.
      * @param z     The cameras z position.
-     * @param pitch The cameras pitch rotation.
-     * @param yaw   The cameras yaw rotation.
-     * @param fov   The cameras field-of-view.
+     * @param pitch The cameras pitch rotation in degrees.
+     * @param yaw   The cameras yaw rotation in degrees.
+     * @param fov   The cameras vertical field-of-view in degrees.
      * @param near  The cameras near clip plane.
      * @param far   The cameras far clip plane.
      */
@@ -144,7 +144,7 @@ public final class WmbCamera3D {
      * @return The projection matrix of this camera.
      */
     public Matrix4f getProjectionMatrix(float aspect) {
-        return new Matrix4f().identity().perspective(fov, aspect, near, far);
+        return new Matrix4f().identity().perspective((float) Math.toRadians(this.fov), aspect, this.near, this.far);
     }
 
     /**
