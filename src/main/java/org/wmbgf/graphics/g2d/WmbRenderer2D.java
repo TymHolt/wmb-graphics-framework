@@ -2,6 +2,9 @@ package org.wmbgf.graphics.g2d;
 
 import org.lwjgl.opengl.GL30;
 import org.wmbgf.graphics.*;
+import org.wmbgf.utils.StreamLoader;
+
+import java.io.IOException;
 
 /**
  * A basic renderer for 2D quads with different rendering options. Rendering coordinates are measured in framebuffer
@@ -149,6 +152,7 @@ public final class WmbRenderer2D {
     }
 
     private enum RenderMode {
+        // IDs must match the render mode definitions in the fragment shader.
         COLORED(0),
         TEXTURED(1),
         MIXED(2);
@@ -162,6 +166,9 @@ public final class WmbRenderer2D {
 
     private static class QuadShader {
 
+        private static final String VS_CLASS_PATH = "/shaders/quad_renderer_2d_vs.glsl";
+        private static final String FS_CLASS_PATH = "/shaders/quad_renderer_2d_fs.glsl";
+
         private final IWmbAllocatedShader shader;
         private final int framebufferSizeUL;
         private final int boundsUL;
@@ -172,42 +179,12 @@ public final class WmbRenderer2D {
         QuadShader() {
             final WmbShaderBuilder shaderBuilder = new WmbShaderBuilder();
 
-            shaderBuilder.appendVertexShaderLn("#version 330 core");
-            shaderBuilder.appendVertexShaderLn("layout (location = 0) in vec2 aPosition;");
-            shaderBuilder.appendVertexShaderLn("uniform vec2 uFramebufferSize;");
-            shaderBuilder.appendVertexShaderLn("uniform vec4 uBounds;");
-            shaderBuilder.appendVertexShaderLn("out vec2 pTexturePosition;");
-            shaderBuilder.appendVertexShaderLn("void main() {");
-            shaderBuilder.appendVertexShaderLn("    vec2 pixelPosition = uBounds.xy + aPosition * uBounds.zw;");
-            shaderBuilder.appendVertexShaderLn("    vec2 normalizedPosition = pixelPosition / uFramebufferSize;");
-            shaderBuilder.appendVertexShaderLn("    gl_Position = vec4(normalizedPosition.x * 2.0 - 1.0,");
-            shaderBuilder.appendVertexShaderLn("        1.0 - normalizedPosition.y * 2.0, 0.0, 1.0);");
-            shaderBuilder.appendVertexShaderLn("    pTexturePosition = vec2(aPosition.x, 1.0 - aPosition.y);");
-            shaderBuilder.appendVertexShaderLn("}");
-
-            shaderBuilder.appendFragmentShaderLn("#version 330 core");
-            shaderBuilder.appendFragmentShaderLn("in vec2 pTexturePosition;");
-            shaderBuilder.appendFragmentShaderLn("uniform vec4 uColor;");
-            shaderBuilder.appendFragmentShaderLn("uniform sampler2D uTexture;");
-            shaderBuilder.appendFragmentShaderLn("uniform int uRenderMode;");
-            shaderBuilder.appendFragmentShaderLn("out vec4 oFragColor;");
-            shaderBuilder.appendFragmentShaderLn("void main() {");
-            shaderBuilder.appendFragmentShaderLn("    switch (uRenderMode) {");
-            shaderBuilder.appendFragmentShaderLn("        case " + RenderMode.COLORED.id + ":");
-            shaderBuilder.appendFragmentShaderLn("            oFragColor = uColor;");
-            shaderBuilder.appendFragmentShaderLn("            break;");
-            shaderBuilder.appendFragmentShaderLn("        case " + RenderMode.TEXTURED.id + ":");
-            shaderBuilder.appendFragmentShaderLn("            oFragColor = texture(uTexture, pTexturePosition);");
-            shaderBuilder.appendFragmentShaderLn("            break;");
-            shaderBuilder.appendFragmentShaderLn("        case " + RenderMode.MIXED.id + ":");
-            shaderBuilder.appendFragmentShaderLn("            vec4 texColor = texture(uTexture, pTexturePosition);");
-            shaderBuilder.appendFragmentShaderLn("            oFragColor = texColor * uColor;");
-            shaderBuilder.appendFragmentShaderLn("            break;");
-            shaderBuilder.appendFragmentShaderLn("        default:");
-            shaderBuilder.appendFragmentShaderLn("            oFragColor = vec4(0.0, 0.0, 0.0, 1.0);");
-            shaderBuilder.appendFragmentShaderLn("            break;");
-            shaderBuilder.appendFragmentShaderLn("    }");
-            shaderBuilder.appendFragmentShaderLn("}");
+            try {
+                shaderBuilder.appendVertexShader(StreamLoader.loadResourceToString(VS_CLASS_PATH));
+                shaderBuilder.appendFragmentShader(StreamLoader.loadResourceToString(FS_CLASS_PATH));
+            } catch (IOException exception) {
+                throw new RuntimeException(exception);
+            }
 
             this.shader = shaderBuilder.allocate();
 
