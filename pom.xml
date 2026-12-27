@@ -66,6 +66,12 @@
         </dependency>
 
         <dependency>
+            <groupId>org.bfg</groupId>
+            <artifactId>bitmap-font-generator-backend-awt</artifactId>
+            <version>0.3.0-SNAPSHOT</version>
+        </dependency>
+
+        <dependency>
             <groupId>org.lwjgl</groupId>
             <artifactId>lwjgl</artifactId>
             <version>${lwjgl.version}</version>
