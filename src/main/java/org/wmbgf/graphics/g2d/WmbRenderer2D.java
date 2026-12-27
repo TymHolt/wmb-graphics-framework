@@ -1,10 +1,13 @@
 package org.wmbgf.graphics.g2d;
 
+import org.bfg.generate.GlyphInfo;
+import org.bfg.render.BitmapTextRenderUtil;
 import org.lwjgl.opengl.GL30;
 import org.wmbgf.graphics.*;
 import org.wmbgf.utils.StreamLoader;
 
 import java.io.IOException;
+import java.util.Objects;
 
 /**
  * A basic renderer for 2D quads with different rendering options. Rendering coordinates are measured in framebuffer
@@ -14,11 +17,24 @@ public final class WmbRenderer2D {
 
     private final IWmbAllocatedMesh quadMesh;
     private final QuadShader quadShader;
+    private final BitmapTextRenderUtil textRenderUtil;
 
     /**
-     * Create a rendering instance for rendering 2D quads. Allocates the needed resources.
+     * Create a rendering instance for rendering 2D quads and text. Uses {@code '?'} as the replacement character
+     * for missing glyphs. Allocates the needed resources.
      */
     public WmbRenderer2D() {
+        this('?');
+    }
+
+    /**
+     * Create a rendering instance for rendering 2D quads and text. Allocates the needed resources.
+     *
+     * @param replacement The replacement character for missing glyphs or {@code null} to skip them. Missing glyphs
+     *                    are also skipped if the replacement character is not contained in the font.
+     */
+    public WmbRenderer2D(Character replacement) {
+        this.textRenderUtil = new BitmapTextRenderUtil(replacement, this::drawGlyph);
         this.quadMesh = buildQuadMesh();
         try {
             this.quadShader = new QuadShader();
@@ -99,6 +115,7 @@ public final class WmbRenderer2D {
      */
     public void render(float x, float y, float width, float height, IWmbAllocatedTexture texture) {
         this.quadShader.setBounds(x, y, width, height);
+        this.quadShader.setTextureBounds(0.0f, 0.0f, 1.0f, 1.0f);
         this.quadShader.setRenderMode(RenderMode.TEXTURED);
         GL30.glBindTexture(GL30.GL_TEXTURE_2D, texture.getId());
         GLUtils.issueElementsDrawCall(this.quadMesh.getVertexCount());
@@ -122,9 +139,70 @@ public final class WmbRenderer2D {
     public void render(float x, float y, float width, float height, IWmbAllocatedTexture texture, float r, float g,
                        float b, float a) {
         this.quadShader.setBounds(x, y, width, height);
+        this.quadShader.setTextureBounds(0.0f, 0.0f, 1.0f, 1.0f);
         this.quadShader.setRenderMode(RenderMode.MIXED);
         this.quadShader.setColor(r, g, b, a);
         GL30.glBindTexture(GL30.GL_TEXTURE_2D, texture.getId());
+        GLUtils.issueElementsDrawCall(this.quadMesh.getVertexCount());
+    }
+
+    /**
+     * Render text using the given bitmap font and color, including line breaks and missing glyph handling. The
+     * renderer needs to be prepared before calling this using {@link #prepare(int, int)}. The text origin is in the
+     * top-left corner.
+     *
+     * @param font  The allocated bitmap font, must not be {@code null}.
+     * @param text  The text to render, must not be {@code null}.
+     * @param x     The starting x coordinate in pixels.
+     * @param y     The starting y coordinate in pixels.
+     * @param scale The scale factor for the glyph sizes and positioning.
+     * @param r     Red component of the text color.
+     * @param g     Green component of the text color.
+     * @param b     Blue component of the text color.
+     * @param a     Alpha component of the text color.
+     */
+    public void renderText(WmbBitmapFont2D font, String text, float x, float y, float scale, float r, float g,
+                           float b, float a) {
+        Objects.requireNonNull(text);
+        this.quadShader.setRenderMode(RenderMode.ALPHA_MASKED);
+        this.quadShader.setColor(r, g, b, a);
+        GL30.glBindTexture(GL30.GL_TEXTURE_2D, font.getTexture().getId());
+        this.textRenderUtil.render(font.getBitmapFont(), text, x, y, scale);
+    }
+
+    /**
+     * Calculate the text width using the same layout and replacement character as
+     * {@link #renderText(WmbBitmapFont2D, String, float, float, float, float, float, float, float)}.
+     * The renderer does not need to be prepared.
+     *
+     * @param font  The allocated bitmap font, must not be {@code null}.
+     * @param text  The text to measure, must not be {@code null}.
+     * @param scale The scale factor for the glyph sizes and positioning.
+     * @return The scaled text width in pixels.
+     */
+    public float getTextWidth(WmbBitmapFont2D font, String text, float scale) {
+        return this.textRenderUtil.getTextWidth(font.getBitmapFont(), text, scale);
+    }
+
+    /**
+     * Calculate the text height using the same layout as
+     * {@link #renderText(WmbBitmapFont2D, String, float, float, float, float, float, float, float)}.
+     * The renderer does not need to be prepared.
+     *
+     * @param font  The allocated bitmap font, must not be {@code null}.
+     * @param text  The text to measure, must not be {@code null}.
+     * @param scale The scale factor for the glyph sizes and positioning.
+     * @return The scaled text height in pixels.
+     */
+    public float getTextHeight(WmbBitmapFont2D font, String text, float scale) {
+        return this.textRenderUtil.getTextHeight(font.getBitmapFont(), text, scale);
+    }
+
+    private void drawGlyph(GlyphInfo glyphInfo, float x, float y, float width, float height) {
+        // Glyphs use an inverted atlas Y-axis. Use the lower-left corner as the texture bounds origin.
+        this.quadShader.setTextureBounds(glyphInfo.u, glyphInfo.v - glyphInfo.vHeight, glyphInfo.uWidth,
+                glyphInfo.vHeight);
+        this.quadShader.setBounds(x, y, width, height);
         GLUtils.issueElementsDrawCall(this.quadMesh.getVertexCount());
     }
 
@@ -155,7 +233,8 @@ public final class WmbRenderer2D {
         // IDs must match the render mode definitions in the fragment shader.
         COLORED(0),
         TEXTURED(1),
-        MIXED(2);
+        MIXED(2),
+        ALPHA_MASKED(3);
 
         private final int id;
 
@@ -172,6 +251,7 @@ public final class WmbRenderer2D {
         private final IWmbAllocatedShader shader;
         private final int framebufferSizeUL;
         private final int boundsUL;
+        private final int textureBoundsUL;
         private final int colorUL;
         private final int textureUL;
         private final int renderModeUL;
@@ -191,6 +271,7 @@ public final class WmbRenderer2D {
             try {
                 this.framebufferSizeUL = this.shader.getUniformLocation("uFramebufferSize");
                 this.boundsUL = this.shader.getUniformLocation("uBounds");
+                this.textureBoundsUL = this.shader.getUniformLocation("uTextureBounds");
                 this.colorUL = this.shader.getUniformLocation("uColor");
                 this.textureUL = this.shader.getUniformLocation("uTexture");
                 this.renderModeUL = this.shader.getUniformLocation("uRenderMode");
@@ -206,6 +287,10 @@ public final class WmbRenderer2D {
 
         void setBounds(float x, float y, float width, float height) {
             GL30.glUniform4f(this.boundsUL, x, y, width, height);
+        }
+
+        void setTextureBounds(float u, float v, float width, float height) {
+            GL30.glUniform4f(this.textureBoundsUL, u, v, width, height);
         }
 
         void setColor(float red, float green, float blue, float alpha) {

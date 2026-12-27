@@ -8,7 +8,8 @@ import org.wmbgf.graphics.WmbTextureBuilder;
 import java.util.Objects;
 
 /**
- * A bitmap font with atlas allocation as a texture on the GPU.
+ * A bitmap font with atlas allocation as a texture on the GPU. Only fonts with an inverted atlas Y-axis are
+ * supported, matching the texture orientation used by {@link WmbTextureBuilder}.
  */
 public final class WmbBitmapFont2D {
 
@@ -18,7 +19,8 @@ public final class WmbBitmapFont2D {
     /**
      * Allocates the atlas of the given bitmap font using {@link WmbTextureBuilder.Filter#NEAREST}.
      *
-     * @param bitmapFont The bitmap font, must not be {@code null}.
+     * @param bitmapFont The bitmap font with an inverted atlas Y-axis, must not be {@code null}.
+     * @throws IllegalArgumentException If the atlas Y-axis is not inverted.
      */
     public WmbBitmapFont2D(BitmapFont<AwtBitmapAtlas> bitmapFont) {
         this(bitmapFont, WmbTextureBuilder.Filter.NEAREST);
@@ -27,11 +29,14 @@ public final class WmbBitmapFont2D {
     /**
      * Allocates the atlas of the given bitmap font using the specified texture filter.
      *
-     * @param bitmapFont The bitmap font, must not be {@code null}.
+     * @param bitmapFont The bitmap font with an inverted atlas Y-axis, must not be {@code null}.
      * @param filter     The texture filter, must not be {@code null}.
+     * @throws IllegalArgumentException If the atlas Y-axis is not inverted.
      */
     public WmbBitmapFont2D(BitmapFont<AwtBitmapAtlas> bitmapFont, WmbTextureBuilder.Filter filter) {
         Objects.requireNonNull(bitmapFont);
+        if (!bitmapFont.isYAxisInverted())
+            throw new IllegalArgumentException("Bitmap font atlas Y-axis must be inverted");
         this.bitmapFont = bitmapFont;
 
         Objects.requireNonNull(filter);
