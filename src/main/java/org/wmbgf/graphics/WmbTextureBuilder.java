@@ -87,29 +87,33 @@ public final class WmbTextureBuilder {
         final int height = this.image.getHeight();
         final ByteBuffer pixelDataBuffer = MemoryUtil.memAlloc(width * height * 4);
 
-        for (int y = height - 1; y >= 0; y--) {
-            for (int x = 0; x < width; x++) {
-                final int pixelRgba = this.image.getRGB(x, y);
-                pixelDataBuffer.put((byte) ((pixelRgba >> 16) & 0xFF));
-                pixelDataBuffer.put((byte) ((pixelRgba >> 8) & 0xFF));
-                pixelDataBuffer.put((byte) (pixelRgba & 0xFF));
-                pixelDataBuffer.put((byte) ((pixelRgba >> 24) & 0xFF));
+        try {
+            for (int y = height - 1; y >= 0; y--) {
+                for (int x = 0; x < width; x++) {
+                    final int pixelRgba = this.image.getRGB(x, y);
+                    pixelDataBuffer.put((byte) ((pixelRgba >> 16) & 0xFF));
+                    pixelDataBuffer.put((byte) ((pixelRgba >> 8) & 0xFF));
+                    pixelDataBuffer.put((byte) (pixelRgba & 0xFF));
+                    pixelDataBuffer.put((byte) ((pixelRgba >> 24) & 0xFF));
+                }
             }
+
+            pixelDataBuffer.flip();
+
+            final int textureId = GL30.glGenTextures();
+            GLUtils.requireValidId(textureId);
+
+            GL30.glBindTexture(GL30.GL_TEXTURE_2D, textureId);
+            GL30.glPixelStorei(GL30.GL_UNPACK_ALIGNMENT, 1);
+            GL30.glTexParameteri(GL30.GL_TEXTURE_2D, GL30.GL_TEXTURE_MIN_FILTER, filter.id);
+            GL30.glTexParameteri(GL30.GL_TEXTURE_2D, GL30.GL_TEXTURE_MAG_FILTER, filter.id);
+            GL30.glTexImage2D(GL30.GL_TEXTURE_2D, 0, GL30.GL_RGBA, width, height, 0, GL30.GL_RGBA, GL30.GL_UNSIGNED_BYTE,
+                    pixelDataBuffer);
+
+            return new WmbAllocatedTextureGuard(new WmbAllocatedTexture(textureId, width, height));
+        } finally {
+            MemoryUtil.memFree(pixelDataBuffer);
         }
-
-        pixelDataBuffer.flip();
-
-        final int textureId = GL30.glGenTextures();
-        GLUtils.requireValidId(textureId);
-
-        GL30.glBindTexture(GL30.GL_TEXTURE_2D, textureId);
-        GL30.glPixelStorei(GL30.GL_UNPACK_ALIGNMENT, 1);
-        GL30.glTexParameteri(GL30.GL_TEXTURE_2D, GL30.GL_TEXTURE_MIN_FILTER, filter.id);
-        GL30.glTexParameteri(GL30.GL_TEXTURE_2D, GL30.GL_TEXTURE_MAG_FILTER, filter.id);
-        GL30.glTexImage2D(GL30.GL_TEXTURE_2D, 0, GL30.GL_RGBA, width, height, 0, GL30.GL_RGBA, GL30.GL_UNSIGNED_BYTE,
-                pixelDataBuffer);
-
-        return new WmbAllocatedTextureGuard(new WmbAllocatedTexture(textureId, width, height));
     }
 
     private static final class WmbAllocatedTexture implements IWmbAllocatedTexture {
